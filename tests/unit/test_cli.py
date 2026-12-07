@@ -173,6 +173,65 @@ def test_input_errors_are_reported(home: Path) -> None:
     assert cli(home, "resume", "run_nope", ok=False).exit_code != 0
 
 
+@pytest.mark.parametrize(
+    ("flags", "env_provider", "env_model", "expected_provider", "expected_model", "same_model"),
+    [
+        ([], None, None, "anthropic", "claude-haiku-5-5", True),
+        (["--proposer-provider", "openai", "--proposer-model", "cli-model"], None, None, "openai", "cli-model", False),
+        ([], "openai", "env-model", "openai", "env-model", False),
+        (["--proposer-provider", "anthropic"], None, None, "anthropic", "claude-haiku-5-5", False),
+        (["--model", "agent-explicit"], None, None, "anthropic", "agent-explicit", True),
+    ],
+)
+def test_improve_proposer_models(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    flags: list[str],
+    env_provider: str | None,
+    env_model: str | None,
+    expected_provider: str,
+    expected_model: str,
+    same_model: bool,
+) -> None:
+    import ratchet.cli.main as cli_module
+    import ratchet.improve.proposer as proposer_module
+
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-ant-test-0000000000")
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test-000000000000000000")
+    monkeypatch.setenv("RATCHET_MODEL", "environment-agent-model")
+    for key, value in (("RATCHET_PROPOSER_PROVIDER", env_provider), ("RATCHET_PROPOSER_MODEL", env_model)):
+        if value is None:
+            monkeypatch.delenv(key, raising=False)
+        else:
+            monkeypatch.setenv(key, value)
+
+    created = []
+    captured = []
+    original = cli_module.make_model
+
+    def capture_model(*args, **kwargs):
+        result = original(*args, **kwargs)
+        created.append(result)
+        return result
+
+    class StopAfterProposerError(Exception):
+        pass
+
+    def capture_proposer(model, **kwargs):
+        captured.append(model)
+        raise StopAfterProposerError()
+
+    monkeypatch.setattr(cli_module, "make_model", capture_model)
+    monkeypatch.setattr(proposer_module, "LLMProposer", capture_proposer)
+    result = cli(tmp_path / "ws", "improve", "--proposer", "llm", "--provider", "anthropic", *flags, ok=False)
+    assert isinstance(result.exception, StopAfterProposerError), result.output
+    assert len(captured) == 1
+    assert captured[0].name == expected_provider
+    assert captured[0].model == expected_model
+    assert (captured[0] is created[0]) is same_model
+    assert captured[0].budget is created[0].budget
+
+
 def test_main_prints_readable_errors_and_redacts(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], home: Path) -> None:
     monkeypatch.setattr(sys, "argv", ["ratchet", "--home", str(home), "resume", "run_does_not_exist"])
     with pytest.raises(SystemExit) as exc:

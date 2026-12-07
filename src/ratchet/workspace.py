@@ -139,9 +139,8 @@ class Workspace:
 
     def model(self, domain: Domain | None = None, provider: ProviderName | None = None, model: str | None = None) -> ModelProvider:
         """Model provider from settings; the scripted provider uses the domain's script."""
-        settings = self.settings if model is None else self.settings.model_copy(update={"model": model})
         script = domain.scripted_policy() if domain is not None else None
-        return create_provider(settings, script=script, provider=provider)
+        return create_provider(self.settings, script=script, provider=provider, model_override=model)
 
     def eval_runner(
         self,

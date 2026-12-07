@@ -5,7 +5,7 @@ Three scripts. Each writes `results/<name>.json` (raw data plus the command, git
 | Script | What it measures | Needs keys? |
 |---|---|---|
 | `chaos_benchmark.py` | Ratchet's journaled runtime vs a naive restart-from-scratch loop under real subprocess crashes, kills and injected faults: completion, success, recovery (Wilson 95% CI), duplicate irreversible effects, unknown effects escalated, extra tokens and time. | No (scripted model) |
-| `improve_benchmark.py` | Several iterations of the improvement loop; every version evaluated on train, validation and held-out with bootstrap CIs, pass^k, and a paired held-out change vs baseline. | No by default; `--proposer llm --provider ...` for real models |
+| `improve_benchmark.py` | Several iterations of the improvement loop; every version evaluated on train, validation and held-out with bootstrap CIs, pass^k, and a paired held-out change vs baseline. | No by default; `--proposer llm --provider ...` for real models; optionally use `--proposer-provider` and `--proposer-model` |
 | `model_comparison.py` | The same spec, suite and seeds across real providers, with a total cost cap split between providers. `--dry-run` prints the plan and a cost estimate without calling anything. | Yes (except `--dry-run`) |
 
 ```bash

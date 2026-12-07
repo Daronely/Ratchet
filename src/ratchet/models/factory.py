@@ -26,13 +26,16 @@ _KEY_HINTS: dict[str, str] = {
 }
 
 
-def create_provider(settings: RatchetSettings, script: Script | None = None, provider: ProviderName | None = None) -> ModelProvider:
+def create_provider(
+    settings: RatchetSettings, script: Script | None = None, provider: ProviderName | None = None, model_override: str | None = None
+) -> ModelProvider:
     """Build the provider selected by ``settings`` (or ``provider``).
 
     Args:
         settings: Loaded settings.
         script: Script used when the provider is ``scripted``.
         provider: Override the provider from settings.
+        model_override: Optional model ID, independent of provider selection.
 
     Raises:
         ConfigError: If the provider needs an API key or model that is not set.
@@ -42,7 +45,7 @@ def create_provider(settings: RatchetSettings, script: Script | None = None, pro
         set_price(model, pin, pout)
     name = provider or settings.provider
     retry = RetryPolicy(max_attempts=settings.max_retries, timeout_s=settings.timeout_s)
-    model = settings.model if (settings.model and provider is None) else None
+    model = model_override or (settings.model if provider is None else None)
     if name == "scripted":
         if script is None:
             raise ConfigError("The scripted provider needs a script.", hint="Pass a domain's scripted policy.")

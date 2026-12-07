@@ -12,7 +12,7 @@ import pytest
 from ratchet.config import RatchetSettings, load_settings
 from ratchet.errors import ConfigError, CostCapExceededError, ModelError, RateLimitError, TransientError
 from ratchet.models.base import Message, ModelRequest, ModelResponse, ToolCall, ToolResult, ToolSpec, Usage
-from ratchet.models.budget import BudgetedModel
+from ratchet.models.budget import BudgetedModel, CostBudget
 from ratchet.models.factory import create_provider
 from ratchet.models.pricing import cost_usd, get_price, known_models, set_price
 from ratchet.models.providers import (
@@ -241,6 +241,37 @@ def test_budgeted_model_stops_at_the_cap() -> None:
     assert b.model == "m"
 
 
+def test_agent_and_proposer_share_one_cost_cap() -> None:
+    budget = CostBudget(0.7)
+    agent = BudgetedModel(Paid(), budget=budget)
+    proposer = BudgetedModel(Paid(), budget=budget)
+    agent.complete(request())
+    proposer.complete(request())
+    assert agent.spent_usd == pytest.approx(0.8)
+    assert proposer.calls == 2
+    with pytest.raises(CostCapExceededError, match="Cost cap"):
+        agent.complete(request())
+
+
+def test_provider_model_override_is_used_with_explicit_provider() -> None:
+    pytest.importorskip("anthropic")
+    settings = RatchetSettings.model_validate({"ANTHROPIC_API_KEY": "sk-ant-test-0000000000"})
+    model = create_provider(settings, provider="anthropic", model_override="proposer-model")
+    assert model.model == "proposer-model"
+
+
+def test_proposer_override_inherits_only_the_agent_model() -> None:
+    from ratchet.improve.model_selection import proposer_override
+
+    settings = RatchetSettings.model_validate({"RATCHET_MODEL": "environment-model"})
+    assert proposer_override(settings, "anthropic", "actual-agent-model", None, None) is None
+    assert proposer_override(settings, "anthropic", "actual-agent-model", "anthropic", None) == (
+        "anthropic",
+        "actual-agent-model",
+    )
+    assert proposer_override(settings, "anthropic", "actual-agent-model", "openai", None) == ("openai", None)
+
+
 def test_factory(monkeypatch: pytest.MonkeyPatch) -> None:
     def script(r: ModelRequest) -> ModelResponse:
         return ModelResponse(text="hi")
@@ -288,6 +319,9 @@ def test_settings(tmp_path: Path) -> None:
     s = load_settings(env)
     assert s.provider == "anthropic"
     assert s.redact_fields == ["pin", "iban"]
+    proposer = RatchetSettings.model_validate({"RATCHET_PROPOSER_PROVIDER": "openai", "RATCHET_PROPOSER_MODEL": "gpt-test"})
+    assert proposer.proposer_provider == "openai"
+    assert proposer.proposer_model == "gpt-test"
     assert s.resolved_model() == "claude-haiku-5-5"
     assert set(s.secret_values()) == {"sk-ant-abcdef123456", "AIzaXYZ123"}
     assert "sk-ant-abcdef123456" not in repr(s)

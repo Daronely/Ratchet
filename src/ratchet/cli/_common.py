@@ -18,7 +18,7 @@ from ratchet.domain import Domain, load_domain
 from ratchet.errors import ConfigError
 from ratchet.evals.runner import EvalReport
 from ratchet.models.base import ModelProvider
-from ratchet.models.budget import BudgetedModel
+from ratchet.models.budget import BudgetedModel, CostBudget
 from ratchet.models.scripted import ScriptedModel
 from ratchet.report import SCRIPTED_NOTE
 from ratchet.workspace import Workspace
@@ -69,13 +69,21 @@ def provider_of(value: str | None) -> ProviderName | None:
     return value
 
 
-def make_model(ws: Workspace, domain: Domain, provider: str | None, model: str | None, max_cost: float | None) -> ModelProvider:
+def make_model(
+    ws: Workspace,
+    domain: Domain,
+    provider: str | None,
+    model: str | None,
+    max_cost: float | None,
+    *,
+    budget: CostBudget | None = None,
+) -> ModelProvider:
     """Build a model provider; real providers get the cost cap."""
     m = ws.model(domain, provider=provider_of(provider), model=model)
     if m.name == "scripted":
         return m
     cap = max_cost if max_cost is not None else ws.settings.max_cost_usd
-    return BudgetedModel(m, cap)
+    return BudgetedModel(m, cap, budget=budget)
 
 
 def whoami() -> str:

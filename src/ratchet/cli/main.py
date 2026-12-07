@@ -37,6 +37,7 @@ from ratchet.cli._common import (
     whoami,
 )
 from ratchet.errors import ConfigError, NotFoundError, RatchetError
+from ratchet.models.budget import CostBudget
 
 app = typer.Typer(
     name="ratchet",
@@ -612,6 +613,12 @@ def improve(
     min_effect: Annotated[float, typer.Option(help="Minimum mean improvement on validation to accept.")] = 0.05,
     provider: ProviderOpt = None,
     model: ModelOpt = None,
+    proposer_provider: Annotated[
+        str | None, typer.Option("--proposer-provider", help="Provider for the LLM proposer (defaults to the agent provider).")
+    ] = None,
+    proposer_model: Annotated[
+        str | None, typer.Option("--proposer-model", help="Model for the LLM proposer (defaults to the agent model).")
+    ] = None,
     max_cost: MaxCostOpt = None,
 ) -> None:
     """Run one improvement iteration: mine failures, propose spec changes, validate them.
@@ -631,22 +638,27 @@ def improve(
     ```
     """
     from ratchet.improve.loop import ImproveConfig, run_improvement, tool_effects
+    from ratchet.improve.model_selection import proposer_override
     from ratchet.improve.proposer import LLMProposer, OfflineProposer, Proposer
     from ratchet.improve.validate import AcceptanceConfig
 
     ws = state.workspace()
     d = domain_of(domain)
     spec = ws.spec_for(d)
-    m = make_model(ws, d, provider, model, max_cost)
+    cost_budget = CostBudget(max_cost if max_cost is not None else ws.settings.max_cost_usd)
+    m = make_model(ws, d, provider, model, max_cost, budget=cost_budget)
     prop: Proposer
     if proposer == "offline":
         prop = OfflineProposer(tool_effects(d))
     elif proposer == "llm":
-        if m.name == "scripted":
+        agent_provider = provider_of(provider) or ws.settings.provider
+        override = proposer_override(ws.settings, agent_provider, m.model, provider_of(proposer_provider), proposer_model)
+        proposer_llm = make_model(ws, d, override[0], override[1], max_cost, budget=cost_budget) if override is not None else m
+        if proposer_llm.name == "scripted":
             raise ConfigError(
                 "The llm proposer needs a real model.", hint="Pass --provider anthropic (or openai, gemini) and set its API key."
             )
-        prop = LLMProposer(m, redactor=ws.redactor)
+        prop = LLMProposer(proposer_llm, redactor=ws.redactor)
     else:
         raise ConfigError(f"Unknown proposer '{proposer}'.", hint="Use offline or llm.")
     runner = ws.eval_runner(d, m)

@@ -7,6 +7,8 @@ Settings come from environment variables and an optional `.env` file (`--env-fil
 | `RATCHET_HOME` | `.ratchet` | Workspace directory. |
 | `RATCHET_PROVIDER` | `scripted` | `scripted`, `anthropic`, `openai`, `gemini`, `openai_compatible`. |
 | `RATCHET_MODEL` | (provider default) | Model ID override. |
+| `RATCHET_PROPOSER_PROVIDER` | (agent provider) | Provider for the LLM proposer used by `ratchet improve`. |
+| `RATCHET_PROPOSER_MODEL` | (agent model if providers match; otherwise provider default) | Model ID for the LLM proposer used by `ratchet improve`. |
 | `RATCHET_TIMEOUT_S` | `60` | Per-call timeout for real models. |
 | `RATCHET_MAX_RETRIES` | `4` | Attempts per model call (1-10). |
 | `RATCHET_MAX_COST_USD` | `2.0` | Hard USD cap per command for real models. |

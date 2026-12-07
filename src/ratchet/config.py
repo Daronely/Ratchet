@@ -29,6 +29,8 @@ class RatchetSettings(BaseSettings):
     home: Path = Field(default=Path(".ratchet"), validation_alias="RATCHET_HOME")
     provider: ProviderName = Field(default="scripted", validation_alias="RATCHET_PROVIDER")
     model: str | None = Field(default=None, validation_alias="RATCHET_MODEL")
+    proposer_provider: ProviderName | None = Field(default=None, validation_alias="RATCHET_PROPOSER_PROVIDER")
+    proposer_model: str | None = Field(default=None, validation_alias="RATCHET_PROPOSER_MODEL")
 
     anthropic_api_key: SecretStr | None = Field(default=None, validation_alias="ANTHROPIC_API_KEY")
     openai_api_key: SecretStr | None = Field(default=None, validation_alias="OPENAI_API_KEY")
