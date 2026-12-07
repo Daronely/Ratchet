@@ -2,6 +2,16 @@
 
 All notable changes are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [Unreleased]
+
+### Added
+
+- Separate proposer model for the improvement loop: `ratchet improve --proposer-provider/--proposer-model` and `RATCHET_PROPOSER_PROVIDER`/`RATCHET_PROPOSER_MODEL`, with matching options in `benchmarks/improve_benchmark.py`. Without them the proposer reuses the agent's model, as before. Agent and proposer share one cost cap. ([#9](https://github.com/manobhisriram/Ratchet/pull/9), thanks @AryaLolusare2712)
+
+### Fixed
+
+- `--model` was ignored when `--provider` was passed explicitly; it now applies to the chosen provider. ([#9](https://github.com/manobhisriram/Ratchet/pull/9))
+
 ## [0.1.0] - 2026-12-06
 
 First public release.
@@ -25,4 +35,5 @@ First public release.
 - Eval runs close every SQLite connection they open (replay attempts leaked one in-memory journal each; Python 3.13+ reported them as `ResourceWarning`).
 - Hardening from an independent pre-release review: a human-resolved effect is never re-executed more than once; concurrent resumes of one run execute each tool intent once; policy limits fail closed on non-numeric arguments; untrusted trace text cannot escape the proposer's data wrappers; run status, CLI tables and OTLP header values are redacted; overriding the linter requires a written reason.
 
+[Unreleased]: https://github.com/manobhisriram/Ratchet/compare/v0.1.0...HEAD
 [0.1.0]: https://github.com/manobhisriram/Ratchet/releases/tag/v0.1.0
